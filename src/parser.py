@@ -1,43 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
-
-class ZoneConfig(BaseModel):
-    name: str
-    x: int
-    y: int
-    zone_type: str = "normal"
-    color: str = "none"
-    max_drones: int = 1
-    is_start: bool = False
-    is_end: bool = False
-
-    @field_validator("name")
-    @classmethod
-    def validate_zone_name(cls, z_name: str) -> str:
-        if "-" in z_name or " " in z_name:
-            raise ValueError(f"Zone name '{z_name}' cannot contain dashes or spaces.")
-        return z_name
-
-    @field_validator("zone_type")
-    @classmethod
-    def validate_zone_type(cls, z_type: str) -> str:
-        valid_types = {"normal", "blocked", "restricted", "priority"}
-        if z_type not in valid_types:
-            raise ValueError(f"Invalid zone type '{z_type}'. Must be one of {valid_types}.")
-        return z_type
-
-
-class ConnectionConfig(BaseModel):
-    zone1: str
-    zone2: str
-    max_link_capacity: int = 1
-
-
-class MapConfig(BaseModel):
-    nb_drones: int
-    zones: dict[str, ZoneConfig]
-    connections: list[ConnectionConfig]
-    start_hub_name: str
-    end_hub_name: str
+from src.models import ZoneConfig, ConnectionConfig, MapConfig
 
 
 class MapParser:
@@ -50,7 +11,7 @@ class MapParser:
         connections = []
         start_hub_name = None
         end_hub_name = None
-        
+
         start_count = 0
         end_count = 0
         seen_connections = set()
@@ -70,7 +31,7 @@ class MapParser:
 
                     if nb_drones <= 0:
                         raise ValueError("Number of drones must be positive.")
-                    
+
                 elif line.startswith(("start_hub:", "end_hub:", "hub:")):
                     zone_data = self._parse_line_data(line)
                     name = zone_data["name"]
@@ -102,8 +63,9 @@ class MapParser:
 
                     conn_key = tuple(sorted([z1, z2]))
                     if conn_key in seen_connections:
-                        raise ValueError(f"Duplicate connection between {z1} and {z2}")
-                    
+                        raise ValueError(f"Duplicate connection between "
+                                         f"{z1} and {z2}")
+
                     seen_connections.add(conn_key)
 
                     new_connection = ConnectionConfig(
@@ -114,20 +76,24 @@ class MapParser:
 
                     connections.append(new_connection)
                 else:
-                    raise ValueError(f"Unknown syntax directive on line {line_num}")
+                    raise ValueError(f"Unknown syntax directive "
+                                     f"on line {line_num}")
 
             except Exception as e:
                 raise RuntimeError(f"Parse error at line {line_num}: {e}")
-                    
+
         if start_count != 1:
-            raise ValueError(f"Map must have exactly 1 start_hub (found {start_count})")
+            raise ValueError(f"Map must have exactly 1 "
+                             f"start_hub (found {start_count})")
         if end_count != 1:
-            raise ValueError(f"Map must have exactly 1 end_hub (found {end_count})")
+            raise ValueError(f"Map must have exactly 1 "
+                             f"end_hub (found {end_count})")
 
         for conn in connections:
             if conn.zone1 not in zones or conn.zone2 not in zones:
-                raise ValueError(f"Connection links an unknown zone: {conn.zone1} or {conn.zone2}")    
-        
+                raise ValueError(f"Connection links an unknown zone: "
+                                 f"{conn.zone1} or {conn.zone2}")
+
         return MapConfig(
             nb_drones=nb_drones,
             zones=zones,
@@ -141,14 +107,14 @@ class MapParser:
         prefix = parts[0].strip()
         remainder = parts[1].strip()
 
-        metadata = {}       
+        metadata = {}
         if "[" in remainder and "]" in remainder:
             start_index = remainder.find("[")
             end_index = remainder.find("]")
 
-            metadata_string = remainder[start_index + 1 : end_index]
+            metadata_string = remainder[start_index + 1: end_index]
             remainder = remainder[:start_index].strip()
-        
+
             settings = metadata_string.split()
             for setting in settings:
                 if "=" in setting:
