@@ -116,10 +116,14 @@ class MapParser:
             remainder = remainder[:start_index].strip()
 
             settings = metadata_string.split()
-            for setting in settings:
+            meta_keys = ["zone", "color", "max_drones", "max_link_capacity"]
+            for setting in settings: 
                 if "=" in setting:
                     key, value = setting.split('=', 1)
-                    metadata[key] = value
+                    if key in meta_keys:
+                        metadata[key] = value
+                    else:
+                        raise ValueError(f"unknown value {key}")
 
         if prefix == "connection":
             z1, z2 = remainder.split("-", 1)
