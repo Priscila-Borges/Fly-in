@@ -15,25 +15,20 @@ class PathFinder:
         - Normal / Priority / Hubs = 1 turn
         - Restricted = 2 turns
         - Blocked = Excluded entirely
-        """
-        # zones is a dict: {name: ZoneConfig}
-        zone_types = {name: zone.zone_type for name, zone in self.map_config.zones.items()}
+        """        
+        zone_types = {name: zone.zone_type for name, zone in self.map_config.zones.items()}        
         
-        # Initialize adjacency list using dictionary keys
         graph: dict[str, list[tuple[str, int]]] = {name: [] for name in self.map_config.zones}
 
         for conn in self.map_config.connections:
-            u, v = conn.zone1, conn.zone2
+            u, v = conn.zone1, conn.zone2            
             
-            # Skip if destination zone is blocked
             v_type = zone_types.get(v, "normal")
             if v_type == "blocked":
-                continue
+                continue            
             
-            # Determine weight based on destination zone type
             weight = 2 if v_type == "restricted" else 1
-
-            # Add bidirectional edges
+            
             if u in graph:
                 graph[u].append((v, weight))
             if v in graph:
@@ -64,3 +59,4 @@ class PathFinder:
                     heapq.heappush(pq, (cost + weight, neighbor, path + [neighbor]))
 
         return []
+        

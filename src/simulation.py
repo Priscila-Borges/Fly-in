@@ -147,4 +147,4 @@ class Simulation:
 
             turn += 1
 
-        print(f"\n{BOLD}{GREEN}🎉 All drones delivered successfully!{RESET}\n")
+        print(f"\n{BOLD}{GREEN}All drones delivered successfully!{RESET}\n")
