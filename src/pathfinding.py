@@ -15,48 +15,66 @@ class PathFinder:
         - Normal / Priority / Hubs = 1 turn
         - Restricted = 2 turns
         - Blocked = Excluded entirely
-        """        
-        zone_types = {name: zone.zone_type for name, zone in self.map_config.zones.items()}        
-        
-        graph: dict[str, list[tuple[str, int]]] = {name: [] for name in self.map_config.zones}
+        """
+        zone_types = {}
+        for zone_name, zone_obj in self.map_config.zones.items():
+            zone_types[zone_name] = zone_object.zone_type
 
-        for conn in self.map_config.connections:
-            u, v = conn.zone1, conn.zone2            
-            
-            v_type = zone_types.get(v, "normal")
-            if v_type == "blocked":
-                continue            
-            
-            weight = 2 if v_type == "restricted" else 1
-            
-            if u in graph:
-                graph[u].append((v, weight))
-            if v in graph:
-                graph[v].append((u, weight))
+        graph = {}
+        for zone_name in self.map_config.zones:
+            graph[zone_name]
+
+        for connection in self.map_config.connections:
+            source_zone = connection.zone1
+            destination_zone = connection.zone2
+
+            destination_type = zone_types.get(destination_zone, "normal")
+
+            if destination_type == "blocked":
+                continue
+
+            if destination_type == "restricted":
+                movement_weight = 2
+            else:
+                movement_weight = 1
+
+            if source_zone in graph:
+                graph[source_zone].append((destination_zone, movement_weight))
+
+            if destination_zone in graph:
+                graph[destination_zone].append((source_zone, movement_weight))     
 
         return graph
 
-    def find_shortest_path(self, start: str, end: str) -> list[str]:
+    def find_shortest_path(self, start_zone_name: str, end_zone_name: str) -> list[str]:
         """
         Dijkstra's algorithm using heapq to find the lowest-cost path.
         Returns a list of zone names representing the path (excluding the start zone).
         """
-        pq: list[tuple[int, str, list[str]]] = [(0, start, [])]
-        visited: set[str] = set()
 
-        while pq:
-            cost, current, path = heapq.heappop(pq)
+        # Each item in the queue is a tuple storing: (total_cost, current_zone, path_taken)
+        priority_queue = [(0, start_zone_name, [])]
 
-            if current in visited:
+        visited = set()
+
+        while priority_queue:
+            accumulated_cost, current_zone, path_taken = heapq.heappop(priority_queue)
+
+            if current_zone in visited:
                 continue
-            visited.add(current)
+            visited_zones.add(current_zone)
 
-            if current == end:
-                return path
+            if current_zone == end_zone_name:
+                return path_taken
 
-            for neighbor, weight in self.graph.get(current, []):
-                if neighbor not in visited:
-                    heapq.heappush(pq, (cost + weight, neighbor, path + [neighbor]))
+            neighbors = self.graph.get(current_zone, [])
+            for neighbor_zone, movement_weight in neighbors:
+                if neighbor_zone not in visited_zones:
+                    new_total_cost = accumulated_cost + movement_weight
+                    new_path = path_taken + [neighbor_zone]
 
+                    heapq.heappush(priority_queue, (new_total_cost, neighbor_zone, new_path))
+
+        # If the queue empties out and we never hit the end hub, no valid path exists    
         return []
         
