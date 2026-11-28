@@ -18,11 +18,11 @@ class PathFinder:
         """
         zone_types = {}
         for zone_name, zone_obj in self.map_config.zones.items():
-            zone_types[zone_name] = zone_object.zone_type
+            zone_types[zone_name] = zone_obj.zone_type
 
         graph = {}
         for zone_name in self.map_config.zones:
-            graph[zone_name]
+            graph[zone_name] = []
 
         for connection in self.map_config.connections:
             source_zone = connection.zone1
@@ -55,12 +55,12 @@ class PathFinder:
         # Each item in the queue is a tuple storing: (total_cost, current_zone, path_taken)
         priority_queue = [(0, start_zone_name, [])]
 
-        visited = set()
+        visited_zones = set()
 
         while priority_queue:
             accumulated_cost, current_zone, path_taken = heapq.heappop(priority_queue)
 
-            if current_zone in visited:
+            if current_zone in visited_zones:
                 continue
             visited_zones.add(current_zone)
 

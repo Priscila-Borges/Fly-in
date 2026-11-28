@@ -70,7 +70,7 @@ class Simulation:
         end_zone = self.map_config.end_hub_name
         start_zone = self.map_config.start_hub_name
 
-        print(f"\n{BOLD}{CYAN}🚀 Starting Simulation Fleet ({self.map_config.nb_drones} Drones){RESET}\n")
+        print(f"\n{BOLD}{CYAN} Starting Simulation ({self.map_config.nb_drones} Drones){RESET}\n")
 
         while True:
             all_delivered = True
@@ -115,7 +115,7 @@ class Simulation:
                     )
 
                     if current_count >= max_allowed:
-                        continue  # Drone waits in place              
+                        continue            
 
                 claimed_destinations_count[target_zone] += 1
                 zone_occupancy_count[drone.current_zone] -= 1
@@ -138,12 +138,8 @@ class Simulation:
                 zone_tag = f"{ansi_color}{target_zone}{RESET}"
                 turn_moves.append(f"{drone_tag}➔{zone_tag}")
 
-            # --- Visual Terminal Printout ---
+            # Visual Terminal Printout
             print(f"{BOLD}Turn {turn:2d}{RESET} │ " + " ".join(turn_moves))
-            
-            # Optional: Show zone states
-            # active_zones = {z: ds for z, ds in zone_occupancy.items() if ds}
-            # print(f"       States: {active_zones}")
 
             turn += 1
 
