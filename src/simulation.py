@@ -1,14 +1,13 @@
 from collections import defaultdict
 from src.models import MapConfig
 
-# --- ANSI Color Map for Map Config Colors ---
 COLOR_MAP = {
     "green": "\033[92m",
     "red": "\033[91m",
     "yellow": "\033[93m",
     "blue": "\033[94m",
     "cyan": "\033[96m",
-    "orange": "\033[38;5,208m" if False else "\033[33m", # Fallback to yellow/orange
+    "orange": "\033[38;5,208m",
     "purple": "\033[35m",
     "black": "\033[30m",
     "maroon": "\033[31m",
@@ -21,14 +20,6 @@ COLOR_MAP = {
     "rainbow": "\033[95m",
     "none": "\033[0m"
 }
-
-RESET = "\033[0m"
-BOLD = "\033[1m"
-GREEN = "\033[92m" # For start/success
-YELLOW = "\033[93m" # For junctions/waiting
-BLUE = "\033[94m" # For standard paths
-CYAN = "\033[96m" # For drone IDs
-RED = "\033[91m" # For goal/end
 
 class Drone:
     def __init__(
@@ -68,11 +59,10 @@ class Simulation:
     def run(self) -> None:
         turn = 1
         end_zone = self.map_config.end_hub_name
-        start_zone = self.map_config.start_hub_name
-
-        print(f"\n{BOLD}{CYAN} Starting Simulation ({self.map_config.nb_drones} Drones){RESET}\n")
+        start_zone = self.map_config.start_hub_name        
 
         while True:
+            # Check if all drones have finished
             all_delivered = True
             for drone in self.drones:
                 if not drone.is_delivered:
@@ -85,11 +75,6 @@ class Simulation:
             turn_moves: list[str] = []
 
             # Track occupancy before moves
-            zone_occupancy: dict[str, list[int]] = defaultdict(list)
-            for drone in self.drones:
-                if not drone.is_delivered:
-                    zone_occupancy[drone.current_zone].append(drone.drone_id)
-
             zone_occupancy_count: dict[str, int] = defaultdict(int)
             for drone in self.drones:
                 if not drone.is_delivered:
@@ -97,6 +82,9 @@ class Simulation:
 
             claimed_destinations_count: dict[str, int] = defaultdict(int)
 
+            turn_movements = []
+
+            # Evaluate each drone's move for this turn
             for drone in self.drones:
                 if drone.is_delivered or drone.path_index >= len(drone.path):
                     continue
@@ -133,14 +121,14 @@ class Simulation:
                 # Retrieve ANSI code, fallback to default blue/green if unknown
                 ansi_color = COLOR_MAP.get(zone_color_name, "\033[94m")
 
-                # Format movement with colors
-                drone_tag = f"\033[96mD{drone.drone_id}\033[0m"
-                zone_tag = f"{ansi_color}{target_zone}{RESET}"
+                # Format movement
+                drone_tag = f"D{drone.drone_id}"
+                zone_tag = f"{ansi_color}{target_zone}\033[0m"
                 turn_moves.append(f"{drone_tag}➔{zone_tag}")
 
             # Visual Terminal Printout
-            print(f"{BOLD}Turn {turn:2d}{RESET} │ " + " ".join(turn_moves))
+            print(f"\033[1mTurn {turn:2d}\033[0m │ " + " ".join(turn_moves))
 
             turn += 1
 
-        print(f"\n{BOLD}{GREEN}All drones delivered successfully!{RESET}\n")
+        print(f"\n\033[1;92mAll drones delivered successfully!\033[0m\n")

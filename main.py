@@ -13,7 +13,7 @@ def run_single_map(map_path: Path) -> None:
         parser = MapParser(str(map_path))
         map_config = parser.parse()
 
-        print(f"Parsed successfully!")
+        print(f"\nParsed successfully!")
         print(f"   - Drones: {map_config.nb_drones}")
         print(f"   - Start Hub: {map_config.start_hub_name}")
         print(f"   - End Hub: {map_config.end_hub_name}")
@@ -28,15 +28,13 @@ def run_single_map(map_path: Path) -> None:
 
         if not optimal_path:
             print("Warning: PathFinder found no valid path for this map layout.")
-            return
-
-        print(f"Optimal Path: {' -> '.join([map_config.start_hub_name] + optimal_path)}")
+            return        
         
         sim = Simulation(map_config)
         for drone in sim.drones:
             drone.path = list(optimal_path)
 
-        print("\nRunning Simulation...")
+        print("\n\033[1;92mRunning Simulation...\n \033[0m")
         sim.run()
 
     except Exception as e:
