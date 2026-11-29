@@ -33,10 +33,12 @@ class PathFinder:
             if destination_type == "blocked":
                 continue
 
-            if destination_type == "restricted":
-                movement_weight = 2
-            else:
+            if destination_type == "priority":
                 movement_weight = 1
+            elif destination_type == "restricted":
+                movement_weight = 4  
+            else:
+                movement_weight = 2
 
             if source_zone in graph:
                 graph[source_zone].append((destination_zone, movement_weight))
