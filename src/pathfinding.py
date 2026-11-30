@@ -48,11 +48,14 @@ class PathFinder:
 
         return graph
 
-    def find_shortest_path(self, start_zone_name: str, end_zone_name: str) -> list[str]:
+    def find_shortest_path(self, start_zone_name: str, end_zone_name: str, temporarily_blocked: set[str] = None) -> list[str]:
         """
         Dijkstra's algorithm using heapq to find the lowest-cost path.
         Returns a list of zone names representing the path (excluding the start zone).
         """
+
+        if temporarily_blocked is None:
+            temporarily_blocked = set()
 
         # Each item in the queue is a tuple storing: (total_cost, current_zone, path_taken)
         priority_queue = [(0, start_zone_name, [])]
@@ -71,6 +74,9 @@ class PathFinder:
 
             neighbors = self.graph.get(current_zone, [])
             for neighbor_zone, movement_weight in neighbors:
+                if neighbor_zone in temporarily_blocked:
+                    continue
+
                 if neighbor_zone not in visited_zones:
                     new_total_cost = accumulated_cost + movement_weight
                     new_path = path_taken + [neighbor_zone]
