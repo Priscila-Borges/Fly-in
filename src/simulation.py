@@ -10,7 +10,6 @@ COLOR_MAP = {
     "cyan": "\033[96m",
     "orange": "\033[38;5;208m",
     "purple": "\033[35m",
-    "black": "\033[30m",
     "maroon": "\033[31m",
     "gold": "\033[33m",
     "darkred": "\033[31m",
