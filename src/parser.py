@@ -1,9 +1,10 @@
+from pathlib import Path
 from src.models import ZoneConfig, ConnectionConfig, MapConfig
 
 
 class MapParser:
     def __init__(self, file_path: str):
-        self.file_path = file_path
+        self.file_path = Path(file_path)
 
     def parse(self) -> MapConfig:
         nb_drones = None
@@ -16,6 +17,9 @@ class MapParser:
         end_count = 0
         seen_connections = set()
         seen_coordinates = set()
+
+        if not self.file_path.exists() or self.file_path.stat().st_size == 0:
+            raise ValueError(f"Map file '{self.file_path.name}' is empty.")
 
         with open(self.file_path, "r") as f:
             lines = f.readlines()
