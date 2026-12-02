@@ -1,10 +1,11 @@
+import argparse
 from pathlib import Path
 from src.parser import MapParser
 from src.pathfinding import PathFinder
 from src.simulation import Simulation
 
 
-def run_single_map(map_path: Path) -> None:
+def run_single_map(map_path: Path, details: bool = False) -> None:
     print("-" * 70)
     print(f"Running Map: {map_path.relative_to(map_path.anchor)}")
     print("-" * 70)
@@ -12,13 +13,14 @@ def run_single_map(map_path: Path) -> None:
     try:        
         parser = MapParser(str(map_path))
         map_config = parser.parse()
-
-        print(f"\nParsed successfully!")
-        print(f"   - Drones: {map_config.nb_drones}")
-        print(f"   - Start Hub: {map_config.start_hub_name}")
-        print(f"   - End Hub: {map_config.end_hub_name}")
-        print(f"   - Total Zones: {len(map_config.zones)}")
-        print(f"   - Total Connections: {len(map_config.connections)}\n")
+        
+        if details:
+            print(f"\nParsed successfully!")
+            print(f"- Drones: {map_config.nb_drones}")
+            print(f"- Start Hub: {map_config.start_hub_name}")
+            print(f"- End Hub: {map_config.end_hub_name}")
+            print(f"- Total Zones: {len(map_config.zones)}")
+            print(f"- Total Connections: {len(map_config.connections)}\n")
         
         pathfinder = PathFinder(map_config)
         optimal_path = pathfinder.find_shortest_path(
@@ -43,6 +45,10 @@ def run_single_map(map_path: Path) -> None:
 
 
 def main() -> None:
+    parser_args = argparse.ArgumentParser(description="Fly-In Simulation Engine Map Selector")
+    parser_args.add_argument("--details", action="store_true", help="Print map configuration details after parsing")
+    args = parser_args.parse_args()
+
     maps_root = Path("maps")
 
     if not maps_root.exists():
@@ -79,7 +85,8 @@ def main() -> None:
             if 1 <= idx <= len(map_files):
                 chosen_map = map_files[idx - 1]
                 print()
-                run_single_map(chosen_map)
+
+                run_single_map(chosen_map, details=args.details)
                 input("Press [Enter] to return to the map menu...")
             else:
                 print("Invalid selection. Please pick a number from the list.")
