@@ -60,7 +60,7 @@ class Simulation:
         turn = 1
         end_zone = self.map_config.end_hub_name
         start_zone = self.map_config.start_hub_name
-        map_config = self.map_config       
+        map_config = self.map_config            
 
         while True:
             # Check if all drones have finished
@@ -71,7 +71,7 @@ class Simulation:
                     break
 
             if all_delivered:
-                break
+                break   
 
             turn_moves: list[str] = []
 
@@ -89,35 +89,26 @@ class Simulation:
                     continue
 
                 target_zone = drone.path[drone.path_index]
-                is_hub = (target_zone == end_zone or target_zone == start_zone)
-
-                # Capacity enforcement & dynamic rerouting loop
-                if not is_hub:
-                    attempts = 0
-                    max_reroute_attempts = 3  # Prevent infinite loops
-
-                    while attempts < max_reroute_attempts:
-                        max_allowed = self.zone_capacities.get(target_zone, 1)
-                        current_count = (
-                            zone_occupancy_count[target_zone] + 
-                            claimed_destinations_count[target_zone]
-                        )
-
-                        # If the target zone has space, we are good to go!
-                        if current_count < max_allowed:
-                            break
-
-                        # Otherwise, target is full. Build full zones map based on total demand.
+                is_start_or_end = (target_zone == end_zone or target_zone == start_zone)
+                
+                if not is_start_or_end:
+                    max_allowed = self.zone_capacities.get(target_zone, 1)
+                    current_count = (
+                        zone_occupancy_count[target_zone] + 
+                        claimed_destinations_count[target_zone]
+                    )                   
+                    
+                    if current_count >= max_allowed:
                         full_zones = set()
                         for z_name, cap in self.zone_capacities.items():
+                            if z_name == end_zone or z_name == start_zone:
+                                continue
                             total_demand = zone_occupancy_count[z_name] + claimed_destinations_count[z_name]
                             if total_demand >= cap:
                                 full_zones.add(z_name)
-
-                        # Explicitly ensure the current jammed target is treated as blocked for this calculation
+                        
                         full_zones.add(target_zone)
 
-                        # Ask PathFinder for a fresh alternate route avoiding full zones
                         new_path_instance = PathFinder(map_config)
                         new_path = new_path_instance.find_shortest_path(
                             drone.current_zone,
@@ -129,18 +120,9 @@ class Simulation:
                             drone.path = new_path
                             drone.path_index = 0
                             target_zone = drone.path[drone.path_index]
-                            
-                            # If the new path's first step is a hub, it's instantly valid
-                            if target_zone == end_zone or target_zone == start_zone:
-                                break
-                            
-                            attempts += 1
-                        else:
-                            # No alternate path found; drone must wait in place this turn
+                        else:                           
                             target_zone = None
-                            break
-
-                # If target_zone is None, the drone couldn't find a path and waits
+               
                 if target_zone is None:
                     continue
 
