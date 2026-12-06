@@ -1,5 +1,5 @@
 from pathlib import Path
-from src.models import ZoneConfig, ConnectionConfig, MapConfig
+from models import ZoneConfig, ConnectionConfig, MapConfig
 
 
 class MapParser:

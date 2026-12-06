@@ -1,8 +1,8 @@
 import argparse
 from pathlib import Path
-from src.parser import MapParser
-from src.pathfinding import PathFinder
-from src.simulation import Simulation
+from parser import MapParser
+from pathfinding import PathFinder
+from simulation import Simulation
 
 
 def run_single_map(map_path: Path, details: bool = False) -> None:

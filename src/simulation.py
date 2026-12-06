@@ -1,6 +1,6 @@
 from collections import defaultdict
-from src.models import MapConfig
-from src.pathfinding import PathFinder
+from models import MapConfig
+from pathfinding import PathFinder
 
 COLOR_MAP = {
     "green": "\033[92m",

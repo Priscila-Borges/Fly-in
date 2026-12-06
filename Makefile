@@ -1,7 +1,7 @@
 install: requirements.txt
-	pip install -r requirements.txt
+	pip install -r src/requirements.txt
 run:
-	python3 main.py
+	python3 src/main.py
 debug:
 	python3 -m pdb src/main.py
 clean:

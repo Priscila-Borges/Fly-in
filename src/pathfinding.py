@@ -1,5 +1,5 @@
 import heapq
-from src.models import MapConfig
+from models import MapConfig
 
 
 class PathFinder:
