@@ -1,4 +1,5 @@
 from collections import defaultdict
+
 from models import MapConfig
 from pathfinding import PathFinder
 
@@ -18,8 +19,9 @@ COLOR_MAP = {
     "magenta": "\033[35m",
     "lime": "\033[92m",
     "rainbow": "\033[95m",
-    "none": "\033[0m"
+    "none": "\033[0m",
 }
+
 
 class Drone:
     def __init__(
@@ -50,17 +52,15 @@ class Simulation:
     def _initialize_drones(self) -> None:
         start_zone = self.map_config.start_hub_name
         for i in range(1, self.map_config.nb_drones + 1):
-            self.drones.append(Drone(
-                drone_id=i,
-                current_zone=start_zone,
-                path=[]
-            ))
+            self.drones.append(
+                Drone(drone_id=i, current_zone=start_zone, path=[])
+            )
 
     def run(self) -> None:
         turn = 1
         end_zone = self.map_config.end_hub_name
         start_zone = self.map_config.start_hub_name
-        map_config = self.map_config            
+        map_config = self.map_config
 
         while True:
             # Check if all drones have finished
@@ -71,7 +71,7 @@ class Simulation:
                     break
 
             if all_delivered:
-                break   
+                break
 
             turn_moves: list[str] = []
 
@@ -88,57 +88,62 @@ class Simulation:
                 if drone.is_delivered or drone.path_index >= len(drone.path):
                     continue
 
-                target_zone = drone.path[drone.path_index]
-                is_start_or_end = (target_zone == end_zone or target_zone == start_zone)
-                
-                if not is_start_or_end:
+                target_zone: str | None = drone.path[drone.path_index]
+                is_start_or_end = (
+                    target_zone == end_zone or target_zone == start_zone
+                )
+
+                if target_zone is not None and not is_start_or_end:
                     max_allowed = self.zone_capacities.get(target_zone, 1)
                     current_count = (
-                        zone_occupancy_count[target_zone] + 
-                        claimed_destinations_count[target_zone]
-                    )                   
-                    
+                        zone_occupancy_count[target_zone]
+                        + claimed_destinations_count[target_zone]
+                    )
+
                     if current_count >= max_allowed:
-                        full_zones = set()
+                        full_zones: set[str] = set()
                         for z_name, cap in self.zone_capacities.items():
                             if z_name == end_zone or z_name == start_zone:
                                 continue
-                            total_demand = zone_occupancy_count[z_name] + claimed_destinations_count[z_name]
+                            total_demand = (
+                                zone_occupancy_count[z_name]
+                                + claimed_destinations_count[z_name]
+                            )
                             if total_demand >= cap:
                                 full_zones.add(z_name)
-                        
+
                         full_zones.add(target_zone)
 
                         new_path_instance = PathFinder(map_config)
                         new_path = new_path_instance.find_shortest_path(
-                            drone.current_zone,
-                            end_zone,
-                            full_zones
+                            drone.current_zone, end_zone, full_zones
                         )
 
                         if new_path:
                             drone.path = new_path
                             drone.path_index = 0
                             target_zone = drone.path[drone.path_index]
-                        else:                           
+                        else:
                             target_zone = None
-               
+
                 if target_zone is None:
                     continue
 
                 claimed_destinations_count[target_zone] += 1
                 zone_occupancy_count[drone.current_zone] -= 1
-                
+
                 drone.current_zone = target_zone
                 drone.path_index += 1
 
                 if target_zone == end_zone:
                     drone.is_delivered = True
 
-                # Get the zone's configured color (defaults to 'none' if missing)
+                # Get the zone's configured color
                 target_zone_obj = map_config.zones.get(target_zone)
-                zone_color_name = target_zone_obj.color if target_zone_obj else "none"
-                
+                zone_color_name = (
+                    target_zone_obj.color if target_zone_obj else "none"
+                )
+
                 # Retrieve ANSI code, fallback to default blue if unknown
                 ansi_color = COLOR_MAP.get(zone_color_name, "\033[94m")
 
@@ -152,4 +157,4 @@ class Simulation:
 
             turn += 1
 
-        print(f"\n\033[1;92mAll drones delivered successfully!\033[0m\n")
+        print("\n\033[1;92mAll drones delivered successfully!\033[0m\n")

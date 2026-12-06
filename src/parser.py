@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 from models import ZoneConfig, ConnectionConfig, MapConfig
 
 
@@ -7,11 +8,11 @@ class MapParser:
         self.file_path = Path(file_path)
 
     def parse(self) -> MapConfig:
-        nb_drones = None
-        zones = {}
-        connections = []
-        start_hub_name = None
-        end_hub_name = None
+        nb_drones: int | None = None
+        zones: dict[str, ZoneConfig] = {}
+        connections: list[ConnectionConfig] = []
+        start_hub_name: str | None = None
+        end_hub_name: str | None = None
 
         start_count = 0
         end_count = 0
@@ -38,7 +39,9 @@ class MapParser:
                         raise ValueError("Number of drones must be positive.")
 
                 elif line.startswith(("start_hub:", "end_hub:", "hub:")):
-                    zone_data = self._parse_line_data(line, line.split(":", 1)[0].strip())
+                    zone_data = self._parse_line_data(
+                        line, line.split(":", 1)[0].strip()
+                    )
                     name = zone_data["name"]
                     coord_key = (zone_data["x"], zone_data["y"])
 
@@ -47,8 +50,8 @@ class MapParser:
 
                     if coord_key in seen_coordinates:
                         raise ValueError(
-                            f"Duplicate coordinates ({zone_data['x']}, {zone_data['y']}) "
-                            f"shared by zone '{name}'."
+                            f"Duplicate coordinates ({zone_data['x']}, "
+                            f"{zone_data['y']}) shared by zone '{name}'."
                         )
 
                     seen_coordinates.add(coord_key)
@@ -68,7 +71,7 @@ class MapParser:
                         y=zone_data["y"],
                         zone_type=zone_data["zone_type"],
                         color=zone_data["color"],
-                        max_drones=zone_data["max_drones"]
+                        max_drones=zone_data["max_drones"],
                     )
 
                 elif line.startswith("connection:"):
@@ -77,68 +80,88 @@ class MapParser:
 
                     conn_key = tuple(sorted([z1, z2]))
                     if conn_key in seen_connections:
-                        raise ValueError(f"Duplicate connection between {z1} and {z2}")
+                        raise ValueError(
+                            f"Duplicate connection between {z1} and {z2}"
+                        )
 
                     seen_connections.add(conn_key)
 
                     new_connection = ConnectionConfig(
                         zone1=conn_data["zone1"],
                         zone2=conn_data["zone2"],
-                        max_link_capacity=conn_data["max_link_capacity"]
+                        max_link_capacity=conn_data["max_link_capacity"],
                     )
 
                     connections.append(new_connection)
                 else:
-                    raise ValueError(f"Unknown syntax directive on line {line_num}")
+                    raise ValueError(
+                        f"Unknown syntax directive on line {line_num}"
+                    )
 
             except Exception as e:
                 raise RuntimeError(f"Parse error at line {line_num}: {e}")
 
         if start_count != 1:
-            raise ValueError(f"Map must have exactly 1 start_hub (found {start_count})")
+            raise ValueError(
+                f"Map must have exactly 1 start_hub (found {start_count})"
+            )
         if end_count != 1:
-            raise ValueError(f"Map must have exactly 1 end_hub (found {end_count})")
+            raise ValueError(
+                f"Map must have exactly 1 end_hub (found {end_count})"
+            )
 
-        if start_hub_name in zones and zones[start_hub_name].zone_type == "blocked":
+        if (
+            start_hub_name in zones
+            and zones[start_hub_name].zone_type == "blocked"
+        ):
             raise ValueError("Start hub cannot be a blocked zone.")
-        if end_hub_name in zones and zones[end_hub_name].zone_type == "blocked":
+        if (
+            end_hub_name in zones
+            and zones[end_hub_name].zone_type == "blocked"
+        ):
             raise ValueError("End hub cannot be a blocked zone.")
-        
+
         for conn in connections:
             if conn.zone1 not in zones or conn.zone2 not in zones:
-                raise ValueError(f"Connection links an unknown zone: "
-                                 f"{conn.zone1} or {conn.zone2}")
+                raise ValueError(
+                    f"Connection links an unknown zone: "
+                    f"{conn.zone1} or {conn.zone2}"
+                )
+
+        if nb_drones is None or start_hub_name is None or end_hub_name is None:
+            raise ValueError("Missing required configuration "
+                             "parameters (nb_drones, start_hub, or end_hub).")
 
         return MapConfig(
             nb_drones=nb_drones,
             zones=zones,
             connections=connections,
             start_hub_name=start_hub_name,
-            end_hub_name=end_hub_name
+            end_hub_name=end_hub_name,
         )
 
-    def _parse_line_data(self, line: str, prefix: str) -> dict:
+    def _parse_line_data(self, line: str, prefix: str) -> dict[str, Any]:
         parts = line.split(":", 1)
         remainder = parts[1].strip()
 
-        metadata = {}
+        metadata: dict[str, str] = {}
         if "[" in remainder and "]" in remainder:
             start_index = remainder.find("[")
             end_index = remainder.find("]")
 
-            metadata_string = remainder[start_index + 1: end_index]
+            metadata_string = remainder[start_index + 1:end_index]
             remainder = remainder[:start_index].strip()
 
             settings = metadata_string.split()
-            
+
             if prefix == "connection":
                 valid_meta_keys = {"max_link_capacity"}
             else:
                 valid_meta_keys = {"zone", "color", "max_drones"}
 
-            for setting in settings: 
+            for setting in settings:
                 if "=" in setting:
-                    key, value = setting.split('=', 1)
+                    key, value = setting.split("=", 1)
                     if key in valid_meta_keys:
                         if key == "color" and value.isdigit():
                             raise ValueError(f"Invalid color value '{value}'")
@@ -151,7 +174,9 @@ class MapParser:
             return {
                 "zone1": z1,
                 "zone2": z2,
-                "max_link_capacity": int(metadata.get("max_link_capacity", 1))
+                "max_link_capacity": int(
+                    metadata.get("max_link_capacity", "1")
+                ),
             }
         else:
             tokens = remainder.split()
@@ -161,5 +186,5 @@ class MapParser:
                 "y": int(tokens[2]),
                 "zone_type": metadata.get("zone", "normal"),
                 "color": metadata.get("color", "none"),
-                "max_drones": int(metadata.get("max_drones", 1)),
+                "max_drones": int(metadata.get("max_drones", "1")),
             }
