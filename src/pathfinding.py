@@ -36,12 +36,10 @@ class PathFinder:
             if destination_type == "blocked":
                 continue
 
-            if destination_type == "priority":
-                movement_weight = 1
-            elif destination_type == "restricted":
-                movement_weight = 4
-            else:
+            if destination_type == "restricted":
                 movement_weight = 2
+            else:
+                movement_weight = 1
 
             if source_zone in graph:
                 graph[source_zone].append((destination_zone, movement_weight))
@@ -65,14 +63,23 @@ class PathFinder:
         if temporarily_blocked is None:
             temporarily_blocked = set()
 
-        priority_queue: list[tuple[int, str, list[str]]] = [
-            (0, start_zone_name, [])
+        zone_types = {
+            name: obj.zone_type for name, obj in self.map_config.zones.items()
+        }
+        initial_bias = (
+            0 if zone_types.get(start_zone_name, "normal") == "priority" else 1
+        )
+
+        # Queue elements:
+        # (accumulated_cost, priority_bias, current_zone, path_taken)
+        priority_queue: list[tuple[int, int, str, list[str]]] = [
+            (0, initial_bias, start_zone_name, [])
         ]
 
         visited_zones: set[str] = set()
 
         while priority_queue:
-            accumulated_cost, current_zone, path_taken = heapq.heappop(
+            accumulated_cost, _, current_zone, path_taken = heapq.heappop(
                 priority_queue
             )
 
@@ -91,10 +98,21 @@ class PathFinder:
                 if neighbor_zone not in visited_zones:
                     new_total_cost = accumulated_cost + movement_weight
                     new_path = path_taken + [neighbor_zone]
+                    neighbor_bias = (
+                        0
+                        if zone_types.get(neighbor_zone, "normal")
+                        == "priority"
+                        else 1
+                    )
 
                     heapq.heappush(
                         priority_queue,
-                        (new_total_cost, neighbor_zone, new_path),
+                        (
+                            new_total_cost,
+                            neighbor_bias,
+                            neighbor_zone,
+                            new_path,
+                        ),
                     )
 
         return []

@@ -1,5 +1,4 @@
 from collections import defaultdict
-
 from models import MapConfig
 from pathfinding import PathFinder
 
@@ -30,12 +29,16 @@ class Drone:
         current_zone: str,
         path: list[str],
         is_delivered: bool = False,
+        in_transit_connection: str | None = None,
+        target_zone_after_transit: str | None = None,
     ) -> None:
         self.drone_id: int = drone_id
         self.current_zone: str = current_zone
         self.path: list[str] = path
         self.path_index: int = 0
         self.is_delivered: bool = is_delivered
+        self.in_transit_connection: str | None = in_transit_connection
+        self.target_zone_after_transit: str | None = target_zone_after_transit
 
 
 class Simulation:
@@ -43,9 +46,20 @@ class Simulation:
         self.map_config: MapConfig = map_config
         self.drones: list[Drone] = []
 
+        # Populate zone capacities
         self.zone_capacities: dict[str, int] = {}
         for name, zone in self.map_config.zones.items():
             self.zone_capacities[name] = zone.max_drones
+
+        # Populate link capacities
+        self.link_capacities: dict[tuple[str, str], int] = {}
+        for conn in self.map_config.connections:
+            self.link_capacities[(conn.zone1, conn.zone2)] = (
+                conn.max_link_capacity
+            )
+            self.link_capacities[(conn.zone2, conn.zone1)] = (
+                conn.max_link_capacity
+            )
 
         self._initialize_drones()
 
@@ -56,48 +70,93 @@ class Simulation:
                 Drone(drone_id=i, current_zone=start_zone, path=[])
             )
 
+    def _get_colored_tag(self, target_zone: str, text: str) -> str:
+        """Retrieves formatted ANSI colored string for terminal logs."""
+        zone_obj = self.map_config.zones.get(target_zone)
+        color_name = zone_obj.color if zone_obj else "none"
+        ansi_color = COLOR_MAP.get(color_name, "\033[94m")
+        return f"{ansi_color}{text}\033[0m"
+
+    def _compute_occupancies(
+        self,
+    ) -> tuple[dict[str, int], dict[tuple[str, str], int]]:
+        """Calculates current zone and connection link occupancies."""
+        zone_occupancy: defaultdict[str, int] = defaultdict(int)
+        link_occupancy: defaultdict[tuple[str, str], int] = defaultdict(int)
+
+        for drone in self.drones:
+            if drone.is_delivered:
+                continue
+            if drone.in_transit_connection:
+                parts = drone.in_transit_connection.split("-")
+                if len(parts) == 2:
+                    link_occupancy[(parts[0], parts[1])] += 1
+                    link_occupancy[(parts[1], parts[0])] += 1
+            else:
+                zone_occupancy[drone.current_zone] += 1
+
+        return zone_occupancy, link_occupancy
+
+    def _handle_transit(self, drone: Drone, turn_moves: list[str]) -> bool:
+        """Handles the mandatory second turn of a restricted zone transit."""
+        if (
+            drone.in_transit_connection is None
+            or drone.target_zone_after_transit is None
+        ):
+            return False
+
+        target_zone: str = drone.target_zone_after_transit
+        drone.current_zone = target_zone
+        drone.in_transit_connection = None
+        drone.target_zone_after_transit = None
+        drone.path_index += 1
+
+        if target_zone == self.map_config.end_hub_name:
+            drone.is_delivered = True
+
+        colored_zone = self._get_colored_tag(target_zone, target_zone)
+        turn_moves.append(f"D{drone.drone_id}➔{colored_zone}")
+        return True
+
     def run(self) -> None:
         turn = 1
         end_zone = self.map_config.end_hub_name
         start_zone = self.map_config.start_hub_name
         map_config = self.map_config
 
-        while True:
-            # Check if all drones have finished
-            all_delivered = True
-            for drone in self.drones:
-                if not drone.is_delivered:
-                    all_delivered = False
-                    break
-
-            if all_delivered:
-                break
-
+        while not all(drone.is_delivered for drone in self.drones):
             turn_moves: list[str] = []
+            zone_occupancy, link_occupancy = self._compute_occupancies()
+            claimed_destinations: dict[str, int] = defaultdict(int)
 
-            # Track occupancy before moves
-            zone_occupancy_count: dict[str, int] = defaultdict(int)
             for drone in self.drones:
-                if not drone.is_delivered:
-                    zone_occupancy_count[drone.current_zone] += 1
-
-            claimed_destinations_count: dict[str, int] = defaultdict(int)
-
-            # Evaluate each drone's move for this turn
-            for drone in self.drones:
-                if drone.is_delivered or drone.path_index >= len(drone.path):
+                if drone.is_delivered:
                     continue
 
-                target_zone: str | None = drone.path[drone.path_index]
+                # Handle second turn of restricted zone transit
+                if self._handle_transit(drone, turn_moves):
+                    continue
+
+                if drone.path_index >= len(drone.path):
+                    continue
+
+                target_zone = drone.path[drone.path_index]
+                target_zone_obj = map_config.zones.get(target_zone)
+                is_restricted = (
+                    target_zone_obj is not None
+                    and target_zone_obj.zone_type == "restricted"
+                )
+
                 is_start_or_end = (
                     target_zone == end_zone or target_zone == start_zone
                 )
 
-                if target_zone is not None and not is_start_or_end:
+                # Check zone capacity and handle dynamic rerouting
+                if not is_start_or_end and not is_restricted:
                     max_allowed = self.zone_capacities.get(target_zone, 1)
                     current_count = (
-                        zone_occupancy_count[target_zone]
-                        + claimed_destinations_count[target_zone]
+                        zone_occupancy[target_zone]
+                        + claimed_destinations[target_zone]
                     )
 
                     if current_count >= max_allowed:
@@ -106,8 +165,8 @@ class Simulation:
                             if z_name == end_zone or z_name == start_zone:
                                 continue
                             total_demand = (
-                                zone_occupancy_count[z_name]
-                                + claimed_destinations_count[z_name]
+                                zone_occupancy[z_name]
+                                + claimed_destinations[z_name]
                             )
                             if total_demand >= cap:
                                 full_zones.add(z_name)
@@ -123,14 +182,33 @@ class Simulation:
                             drone.path = new_path
                             drone.path_index = 0
                             target_zone = drone.path[drone.path_index]
+                            target_zone_obj = map_config.zones.get(target_zone)
+                            is_restricted = (
+                                target_zone_obj is not None
+                                and target_zone_obj.zone_type == "restricted"
+                            )
                         else:
-                            target_zone = None
+                            continue
 
-                if target_zone is None:
+                # Handle restricted zone first turn (connection entry)
+                if is_restricted:
+                    conn_name = f"{drone.current_zone}-{target_zone}"
+                    link_key = (drone.current_zone, target_zone)
+                    max_link_cap = self.link_capacities.get(link_key, 1)
+                    current_link_count = link_occupancy[link_key]
+
+                    if current_link_count < max_link_cap:
+                        drone.in_transit_connection = conn_name
+                        drone.target_zone_after_transit = target_zone
+                        link_occupancy[link_key] += 1
+                        turn_moves.append(
+                            f"D{drone.drone_id}➔\033[33m{conn_name}\033[0m"
+                        )
                     continue
 
-                claimed_destinations_count[target_zone] += 1
-                zone_occupancy_count[drone.current_zone] -= 1
+                # Handle standard zone movement
+                claimed_destinations[target_zone] += 1
+                zone_occupancy[drone.current_zone] -= 1
 
                 drone.current_zone = target_zone
                 drone.path_index += 1
@@ -138,22 +216,13 @@ class Simulation:
                 if target_zone == end_zone:
                     drone.is_delivered = True
 
-                # Get the zone's configured color
-                target_zone_obj = map_config.zones.get(target_zone)
-                zone_color_name = (
-                    target_zone_obj.color if target_zone_obj else "none"
-                )
+                colored_zone = self._get_colored_tag(target_zone, target_zone)
+                turn_moves.append(f"D{drone.drone_id}➔{colored_zone}")
 
-                # Retrieve ANSI code, fallback to default blue if unknown
-                ansi_color = COLOR_MAP.get(zone_color_name, "\033[94m")
-
-                # Format movement
-                drone_tag = f"D{drone.drone_id}"
-                zone_tag = f"{ansi_color}{target_zone}\033[0m"
-                turn_moves.append(f"{drone_tag}➔{zone_tag}")
-
-            # Visual Terminal Printout
-            print(f"\033[1mTurn {turn:2d}\033[0m │ " + " ".join(turn_moves))
+            if turn_moves:
+                turn_label = f"\033[1mTurn {turn:2d}\033[0m │"
+                moves_str = " ".join(turn_moves)
+                print(f"{turn_label} {moves_str}")
 
             turn += 1
 

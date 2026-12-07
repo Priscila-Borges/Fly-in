@@ -7,7 +7,7 @@ from simulation import Simulation
 
 def run_single_map(map_path: Path, details: bool = False) -> None:
     print("-" * 70)
-    print(f"Running Map: {map_path.relative_to(map_path.anchor)}")
+    print(f"Running Map: {map_path.name}")
     print("-" * 70)
 
     try:
@@ -29,19 +29,15 @@ def run_single_map(map_path: Path, details: bool = False) -> None:
         )
 
         if not optimal_path:
-            print("Warning: PathFinder found no "
-                  "valid path for this map layout.")
-            returnparser_args = argparse.ArgumentParser()
-    parser_args.add_argument("--details", action="store_true")
-    args = parser_args.parse_args()
-
-    maps_root = Path("maps")
+            print("Warning: PathFinder found no valid "
+                  "path for this map layout.")
+            return
 
         sim = Simulation(map_config)
         for drone in sim.drones:
             drone.path = list(optimal_path)
 
-        print("\n\033[1;92mRunning Simulation...\n \033[0m")
+        print("\n\033[1;92mRunning Simulation...\n\033[0m")
         sim.run()
 
     except Exception as e:
@@ -53,17 +49,12 @@ def main() -> None:
     parser_args = argparse.ArgumentParser()
     parser_args.add_argument("--details", action="store_true")
     args = parser_args.parse_args()
+    maps_root = Path(__file__).resolve().parent.parent / "maps"
 
-    maps_root = Path("maps")
-
-    if not maps_root.existsparser_args = argparse.ArgumentParser()
-    parser_args.add_argument("--details", action="store_true")
-    args = parser_args.parse_args()
-
-    maps_root = Path("maps")():
+    if not maps_root.exists():
         print(f"Error: Maps directory not found at '{maps_root}'.")
-        print("Please ensure your map files "
-              "are placed inside a 'maps/' folder.")
+        print("Please ensure your map files are placed "
+              "inside a 'maps/' folder at the project root.")
         return
 
     map_files = sorted(list(maps_root.glob("**/*.txt")))
