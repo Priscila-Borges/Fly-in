@@ -43,13 +43,22 @@ class Drone:
 
 class Simulation:
     def __init__(self, map_config: MapConfig) -> None:
-        self.map_config: MapConfig = map_config
+        self.map_config: MapConfig = map_config        
+        self.capacity_history: list[
+            tuple[int, dict[str, int], dict[tuple[str, str], int]]
+        ] = []
         self.drones: list[Drone] = []
 
         # Populate zone capacities
-        self.zone_capacities: dict[str, int] = {}
+        self.zone_capacities: dict[str, int | float] = {}
+        start_hub = self.map_config.start_hub_name
+        end_hub = self.map_config.end_hub_name
+
         for name, zone in self.map_config.zones.items():
-            self.zone_capacities[name] = zone.max_drones
+            if name in (start_hub, end_hub):
+                self.zone_capacities[name] = float("inf")
+            else:
+                self.zone_capacities[name] = zone.max_drones
 
         # Populate link capacities
         self.link_capacities: dict[tuple[str, str], int] = {}
@@ -96,6 +105,42 @@ class Simulation:
                 zone_occupancy[drone.current_zone] += 1
 
         return zone_occupancy, link_occupancy
+
+    def capacity_report(self) -> str:
+        """Returns a formatted turn-by-turn capacity usage report."""
+        if not self.capacity_history:
+            return ""
+
+        start_hub = self.map_config.start_hub_name
+        end_hub = self.map_config.end_hub_name
+        lines: list[str] = [
+            "=" * 70,
+            "TURN-BY-TURN CAPACITY USAGE REPORT",
+            "=" * 70,
+        ]
+
+        for turn_num, z_occ, l_occ in self.capacity_history:
+            lines.append(f"Turn {turn_num:2d}:")
+            for zone_name, max_cap in self.zone_capacities.items():
+                if zone_name in (start_hub, end_hub):
+                    continue
+                current_drones = z_occ.get(zone_name, 0)
+                max_str = (
+                    "∞" if max_cap == float("inf") else str(int(max_cap))
+                )
+                lines.append(
+                    f"  - Zone {zone_name}: {current_drones}/{max_str} drones"
+                )
+
+            for (z1, z2), max_cap in self.link_capacities.items():
+                if z1 < z2:
+                    used_cap = l_occ.get((z1, z2), 0)
+                    lines.append(
+                        f"  - Connection {z1}-{z2}: {used_cap}/{max_cap} used"
+                    )
+            lines.append("-" * 50)
+
+        return "\n".join(lines)    
 
     def _handle_transit(self, drone: Drone, turn_moves: list[str]) -> bool:
         """Handles the mandatory second turn of a restricted zone transit."""
@@ -152,7 +197,7 @@ class Simulation:
                 )
 
                 # Check zone capacity and handle dynamic rerouting
-                if not is_start_or_end and not is_restricted:
+                if not is_start_or_end:
                     max_allowed = self.zone_capacities.get(target_zone, 1)
                     current_count = (
                         zone_occupancy[target_zone]
@@ -187,6 +232,9 @@ class Simulation:
                                 target_zone_obj is not None
                                 and target_zone_obj.zone_type == "restricted"
                             )
+                            is_start_or_end = (
+                                target_zone == end_zone or target_zone == start_zone
+                            )
                         else:
                             continue
 
@@ -200,6 +248,7 @@ class Simulation:
                     if current_link_count < max_link_cap:
                         drone.in_transit_connection = conn_name
                         drone.target_zone_after_transit = target_zone
+                        claimed_destinations[target_zone] += 1
                         link_occupancy[link_key] += 1
                         turn_moves.append(
                             f"D{drone.drone_id}➔\033[33m{conn_name}\033[0m"
@@ -223,6 +272,13 @@ class Simulation:
                 turn_label = f"\033[1mTurn {turn:2d}\033[0m │"
                 moves_str = " ".join(turn_moves)
                 print(f"{turn_label} {moves_str}")
+
+            post_zone_occ, post_link_occ = self._compute_occupancies()
+            self.capacity_history.append((
+                turn,
+                dict(post_zone_occ),
+                dict(post_link_occ),
+            ))
 
             turn += 1
 
