@@ -43,13 +43,13 @@ class Drone:
 
 class Simulation:
     def __init__(self, map_config: MapConfig) -> None:
-        self.map_config: MapConfig = map_config        
+        self.map_config: MapConfig = map_config
         self.capacity_history: list[
             tuple[int, dict[str, int], dict[tuple[str, str], int]]
         ] = []
         self.drones: list[Drone] = []
 
-        # Populate zone capacities
+        # Populate zone capacities (start and end hubs have infinite capacity)
         self.zone_capacities: dict[str, int | float] = {}
         start_hub = self.map_config.start_hub_name
         end_hub = self.map_config.end_hub_name
@@ -140,7 +140,7 @@ class Simulation:
                     )
             lines.append("-" * 50)
 
-        return "\n".join(lines)    
+        return "\n".join(lines)
 
     def _handle_transit(self, drone: Drone, turn_moves: list[str]) -> bool:
         """Handles the mandatory second turn of a restricted zone transit."""
@@ -233,7 +233,8 @@ class Simulation:
                                 and target_zone_obj.zone_type == "restricted"
                             )
                             is_start_or_end = (
-                                target_zone == end_zone or target_zone == start_zone
+                                target_zone == end_zone or
+                                target_zone == start_zone
                             )
                         else:
                             continue
